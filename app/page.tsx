@@ -22,6 +22,12 @@ export default function MeetingSchedulerPage() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
+  const [emailSendStatus, setEmailSendStatus] = useState<
+    | { state: "idle" }
+    | { state: "sending" }
+    | { state: "sent"; to: string }
+    | { state: "error"; message: string }
+  >({ state: "idle" });
 
   const today = new Date();
 
@@ -49,10 +55,56 @@ export default function MeetingSchedulerPage() {
       year: "numeric",
     });
 
-  function handleInfoSubmit(e: FormEvent) {
+  async function handleInfoSubmit(e: FormEvent) {
     e.preventDefault();
     if (!selectedDate || !selectedTime) return;
     if (!firstName || !lastName || !email) return;
+
+    const dateDisplay = selectedDate.toLocaleDateString(undefined, {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+
+    try {
+      setEmailSendStatus({ state: "sending" });
+      const res = await fetch("/api/send-booking-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          dateDisplay,
+          time: selectedTime,
+          firstName,
+          lastName,
+          email,
+        }),
+      });
+      const data = (await res.json()) as
+        | { ok: true; to?: string }
+        | { ok?: false; error?: string; details?: string };
+
+      if (!res.ok || !("ok" in data) || data.ok !== true) {
+        setEmailSendStatus({
+          state: "error",
+          message:
+            (data && "error" in data && data.error) ||
+            "Email API returned an error",
+        });
+      } else {
+        setEmailSendStatus({
+          state: "sent",
+          to: (data && "to" in data && data.to) || "your inbox",
+        });
+      }
+    } catch (error) {
+      console.error("Failed to send booking email", error);
+      setEmailSendStatus({
+        state: "error",
+        message: "Network error while sending email",
+      });
+    }
+
     setStep("confirmed");
   }
 
