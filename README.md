@@ -33,4 +33,4 @@ npm run dev
 
 Open in browser:
 
-http://localhost:3000
+https://meeting-scheduler-git-main-kowsalya-s-projects.vercel.app/
